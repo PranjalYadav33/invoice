@@ -3,282 +3,275 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Neon Invoice Generator</title>
+    <title>Universal Invoice Tool</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
-        /* --- RESET & BASICS --- */
+        /* --- RESET & BASE --- */
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-        body { font-family: 'Helvetica', Arial, sans-serif; background: #eef2f5; margin: 0; padding: 20px; font-size: 14px; color: #333; }
-        
-        /* --- UI CONTROLS --- */
+        body { font-family: 'Helvetica', Arial, sans-serif; background: #eef2f5; margin: 0; padding: 20px; font-size: 12px; color: #333; }
+
+        /* --- UI CONTROLS (Hidden in PDF) --- */
         .controls { 
-            background: #2c3e50; padding: 12px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); 
-            margin-bottom: 20px; display: flex; gap: 8px; flex-wrap: wrap; position: sticky; top: 0; z-index: 100;
+            background: #2c3e50; padding: 12px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
+            margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; position: sticky; top: 0; z-index: 100;
         }
-        .btn { padding: 10px; border: none; border-radius: 5px; cursor: pointer; color: white; font-weight: bold; flex: 1; font-size: 13px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; color: white; font-weight: bold; font-size: 13px; flex: 1; }
         .btn-blue { background: #3498db; }
         .btn-green { background: #27ae60; }
-        .btn-gray { background: #7f8c8d; }
-        .btn-red { background: #c0392b; flex: 0; min-width: 40px; }
-        select { flex: 2; padding: 8px; border-radius: 5px; border: 1px solid #ccc; }
+        .btn-red { background: #e74c3c; flex: 0; min-width: 50px; }
+        .btn:hover { opacity: 0.9; }
 
-        /* --- PAGE CONTAINER --- */
+        /* --- A4 PAGE CONTAINER --- */
         .page {
-            background: white;
-            width: 100%; max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            position: relative;
+            background: white; width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto; padding: 15mm;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1); position: relative;
         }
 
-        /* --- HEADER & TYPOGRAPHY --- */
-        .header-center { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 15px; }
-        .company-name { font-size: 24px; font-weight: 800; color: #d35400; text-transform: uppercase; margin-bottom: 5px; }
-        .company-info { font-size: 11px; color: #444; line-height: 1.4; }
-        .invoice-title { text-align: center; font-weight: bold; font-size: 14px; background: #f0f0f0; padding: 5px; border: 1px solid #000; margin: 10px 0; }
-
-        /* --- LAYOUT TABLES --- */
-        table.meta-data { width: 100%; border-collapse: collapse; border: 1px solid #ccc; margin-bottom: 15px; }
-        table.meta-data td { border: 1px solid #ccc; padding: 5px; width: 25%; vertical-align: top; }
-        table.meta-data .label { font-size: 10px; font-weight: bold; color: #666; display: block; margin-bottom: 2px; }
-
-        table.address-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; border: 1px solid #000; }
-        table.address-table td { width: 50%; vertical-align: top; border: 1px solid #000; padding: 0; }
-        
-        .addr-header { background: #eee; border-bottom: 1px solid #000; padding: 5px 8px; font-weight: bold; font-size: 12px; }
-        .addr-content { padding: 8px; min-height: 80px; }
-        
-        /* --- INPUTS --- */
-        input, textarea { width: 100%; border: none; background: #fafafa; padding: 4px; font-family: inherit; font-size: 12px; resize: none; }
+        /* --- INPUT STYLING --- */
+        input, textarea, select { 
+            width: 100%; border: none; background: #f4f6f8; padding: 4px; font-family: inherit; font-size: inherit; resize: none; 
+            transition: background 0.2s;
+        }
         input:focus, textarea:focus { background: #e8f0fe; outline: none; }
-        textarea { min-height: 60px; }
+        textarea { min-height: 40px; }
         
-        /* --- PRINT VALUES --- */
-        .print-val { display: none; font-size: 12px; white-space: pre-wrap; word-wrap: break-word; line-height: 1.4; }
-        .pdf-mode input, .pdf-mode textarea { display: none !important; }
-        .pdf-mode .print-val { display: block !important; }
+        /* Highlight specific fields */
+        .header-input { text-align: center; background: transparent; }
+        .bold-input { font-weight: bold; }
+        .right-input { text-align: right; }
 
-        /* --- ITEM TABLE --- */
-        .table-wrap { overflow-x: auto; margin-bottom: 15px; }
-        table.items { width: 100%; border-collapse: collapse; min-width: 600px; font-size: 11px; border: 1px solid #000; }
-        table.items th { background: #eee; border: 1px solid #000; padding: 6px; }
-        table.items td { border: 1px solid #000; padding: 5px; text-align: center; vertical-align: top; }
-        table.items td input { text-align: center; background: transparent; }
-        table.items .text-left { text-align: left; }
-        table.items .text-left input { text-align: left; }
+        /* --- SECTIONS --- */
+        .header-section { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        .company-name { font-size: 24px; font-weight: 800; color: #d35400; text-transform: uppercase; margin-bottom: 5px; width: 100%; text-align: center; }
         
-        /* --- TOTALS --- */
-        .totals-section { display: flex; justify-content: flex-end; }
-        table.totals { border: 1px solid #000; width: 100%; max-width: 300px; font-size: 12px; border-collapse: collapse; }
-        table.totals td { border: 1px solid #000; padding: 5px; }
-        table.totals .label { font-weight: bold; background: #f9f9f9; }
-        table.totals .amt { text-align: right; font-weight: bold; }
-
-        /* --- FOOTER --- */
-        .footer { margin-top: 30px; border-top: 1px solid #000; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 20px; font-size: 11px; }
-        .bank-details { flex: 2; line-height: 1.6; }
-        .signature { flex: 1; text-align: right; display: flex; flex-direction: column; justify-content: flex-end; min-width: 150px; }
-
-        /* --- PDF MODE --- */
-        .pdf-mode body { padding: 0; background: white; }
-        .pdf-mode .controls { display: none !important; }
-        .pdf-mode .page { 
-            width: 210mm !important; 
-            min-height: 296mm !important; 
-            height: auto !important; 
-            padding: 10mm !important; margin: 0 !important; box-shadow: none !important; max-width: none !important;
+        .invoice-label { 
+            text-align: center; font-weight: bold; font-size: 16px; 
+            background: #eee; border: 1px solid #333; padding: 5px; margin: 15px 0; letter-spacing: 1px;
         }
-        .pdf-mode .delete-btn { display: none !important; }
 
-        /* MODAL */
-        #settingsModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; justify-content: center; align-items: center; }
-        .modal-content { background: white; padding: 20px; width: 90%; max-width: 400px; border-radius: 8px; }
-        .modal-content input, .modal-content textarea { border: 1px solid #ccc; margin-bottom: 10px; padding: 8px; }
+        /* --- TABLES --- */
+        table { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
+        td, th { border: 1px solid #333; padding: 5px; vertical-align: top; }
+        
+        /* Meta Data Table */
+        .meta-table td { width: 25%; }
+        .meta-label { font-size: 10px; font-weight: bold; color: #666; display: block; margin-bottom: 2px; }
+
+        /* Address Table */
+        .addr-table td { width: 50%; padding: 0; }
+        .addr-header { background: #ddd; font-weight: bold; padding: 5px; border-bottom: 1px solid #333; }
+        .addr-body { padding: 10px; }
+        .field-row { display: flex; margin-bottom: 4px; align-items: center; }
+        .field-label { width: 60px; font-size: 10px; font-weight: bold; color: #555; }
+
+        /* Items Table */
+        .items-table { margin-top: 15px; font-size: 11px; }
+        .items-table th { background: #eee; text-align: center; font-weight: bold; padding: 8px 2px; }
+        .items-table td { padding: 4px; text-align: center; }
+        .items-table .desc-col { text-align: left; }
+        .items-table input { text-align: center; background: transparent; width: 100%; }
+        .items-table .desc-col input { text-align: left; }
+
+        /* Totals Section */
+        .totals-wrapper { display: flex; justify-content: flex-end; margin-top: 0; }
+        .totals-table { width: 300px; font-size: 12px; }
+        .totals-table td { padding: 5px; }
+        .totals-table .label-col { text-align: right; font-weight: bold; background: #f9f9f9; }
+        .totals-table .amt-col { text-align: right; font-weight: bold; }
+
+        /* Footer */
+        .footer { margin-top: 30px; border-top: 2px solid #333; padding-top: 10px; display: flex; justify-content: space-between; font-size: 11px; }
+        .bank-info { line-height: 1.6; }
+        .signature-box { text-align: right; width: 200px; }
+        .sign-space { height: 60px; margin-top: 10px; }
+
+        /* --- PRINT/PDF HELPERS --- */
+        .print-text { display: none; white-space: pre-wrap; }
+        .pdf-mode input, .pdf-mode textarea, .pdf-mode select { display: none !important; }
+        .pdf-mode .print-text { display: block !important; }
+        .pdf-mode .controls, .pdf-mode .delete-btn { display: none !important; }
+        .pdf-mode .page { margin: 0; padding: 10mm; width: 100%; height: auto; box-shadow: none; border: none; }
+        .pdf-mode body { padding: 0; background: white; }
+
+        /* --- RESPONSIVE --- */
+        @media (max-width: 768px) {
+            .page { padding: 10px; }
+            .btn { font-size: 11px; padding: 8px; }
+        }
     </style>
 </head>
 <body>
 
 <div class="controls">
-    <button class="btn btn-blue" onclick="generatePDF()">📥 PDF</button>
-    <button class="btn btn-green" onclick="saveCustomer()">👤 Save</button>
-    <select id="custSelect" onchange="loadCustomer(this.value)"><option value="">Load Customer...</option></select>
-    <button class="btn btn-gray" onclick="toggleSettings()">⚙️</button>
-    <button class="btn btn-red" onclick="window.location.reload()">↻</button>
-</div>
-
-<div id="settingsModal">
-    <div class="modal-content">
-        <h3>Settings</h3>
-        <input id="confName" placeholder="Company Name">
-        <textarea id="confAddress" rows="3" placeholder="Address"></textarea>
-        <input id="confContact" placeholder="Phone | Email">
-        <input id="confGst" placeholder="GSTIN">
-        <h4>Bank Details</h4>
-        <input id="confBank" placeholder="Bank Name">
-        <input id="confAcct" placeholder="Account No">
-        <input id="confIfsc" placeholder="IFSC">
-        <input id="confBranch" placeholder="Branch">
-        <button class="btn btn-green" style="width:100%" onclick="saveSettings()">Save Changes</button>
-        <button class="btn btn-red" style="width:100%; margin-top:5px;" onclick="toggleSettings()">Close</button>
-    </div>
+    <button class="btn btn-blue" onclick="generatePDF()">📥 Download PDF</button>
+    <button class="btn btn-green" onclick="saveData()">💾 Save Draft</button>
+    <button class="btn btn-blue" onclick="loadData()">📂 Load Draft</button>
+    <button class="btn btn-red" onclick="resetForm()">↻ Reset</button>
 </div>
 
 <div class="page" id="invoice">
     
-    <div class="header-center">
-        <div class="company-name" id="dispName">NEON OFFICE SOLUTIONS</div>
-        <div class="company-info" id="dispAddress">Address...</div>
-        <div class="company-info">GSTIN: <span id="dispGst">--</span> | <span id="dispContact">--</span></div>
+    <div class="header-section">
+        <input class="company-name" id="senderName" value="NEON OFFICE AND TECHNOLOGY SOLUTIONS">
+        <textarea class="header-input" id="senderAddr" rows="2">Ground Floor NO 2235/A Block AECS Layout Hosur Road Singasandra Bengaluru 560068</textarea>
+        <div style="display:flex; justify-content:center; gap:15px; margin-top:5px; font-size:11px;">
+            <span>GSTIN: <input style="width:120px; display:inline;" id="senderGst" value="29ALVPM9265F1Z8"></span>
+            <span>State: <input style="width:100px; display:inline;" id="senderState" value="29 Karnataka"></span>
+        </div>
+        <div style="display:flex; justify-content:center; gap:15px; font-size:11px;">
+            <span>Email: <input style="width:180px; display:inline;" id="senderEmail" value="neonofficesolution@gmail.com"></span>
+            <span>Phone: <input style="width:100px; display:inline;" id="senderPhone" value="9481521475"></span>
+        </div>
     </div>
-    
-    <div class="invoice-title">TAX INVOICE</div>
 
-    <table class="meta-data">
+    <div class="invoice-label">TAX INVOICE</div>
+
+    <table class="meta-table">
         <tr>
-            <td><span class="label">Invoice No</span><input value="2025-26/001" id="invNo"></td>
-            <td><span class="label">Date</span><input type="date" id="invDate"></td>
-            <td><span class="label">PO No</span><input id="poNo"></td>
-            <td><span class="label">MSME No</span><input id="msmeNo"></td>
+            <td><span class="meta-label">Invoice No.</span><input class="bold-input" id="invNo" value="2025-26/NOATS001"></td>
+            <td><span class="meta-label">Date</span><input type="date" id="invDate"></td>
+            <td><span class="meta-label">PO No.</span><input id="poNo"></td>
+            <td><span class="meta-label">MSME No.</span><input id="msmeNo"></td>
         </tr>
     </table>
 
-    <table class="address-table">
+    <table class="addr-table">
         <tr>
             <td>
                 <div class="addr-header">BILL TO</div>
-                <div class="addr-content">
-                    <textarea id="billName" placeholder="Name & Address"></textarea>
-                    <div style="display:flex; margin-top:5px; border-top:1px dashed #ccc; padding-top:2px;">
-                        <span style="font-weight:bold; font-size:10px; padding:4px;">GSTIN:</span>
-                        <input id="billGst" placeholder="Client GST">
-                    </div>
+                <div class="addr-body">
+                    <input class="bold-input" id="billName" placeholder="Client Company Name">
+                    <textarea id="billAddr" rows="3" placeholder="Address"></textarea>
+                    <div class="field-row"><span class="field-label">GSTIN:</span> <input id="billGst"></div>
+                    <div class="field-row"><span class="field-label">State:</span> <input id="billState"></div>
+                    <div class="field-row"><span class="field-label">Email:</span> <input id="billEmail"></div>
                 </div>
             </td>
             <td>
                 <div class="addr-header">SHIP TO</div>
-                <div class="addr-content">
-                    <textarea id="shipName" placeholder="Delivery Address"></textarea>
-                    <div style="display:flex; margin-top:5px; border-top:1px dashed #ccc; padding-top:2px;">
-                        <span style="font-weight:bold; font-size:10px; padding:4px;">GSTIN:</span>
-                        <input id="shipGst" placeholder="Ship GST">
-                    </div>
+                <div class="addr-body">
+                    <input class="bold-input" id="shipName" placeholder="Recipient Company Name">
+                    <textarea id="shipAddr" rows="3" placeholder="Address"></textarea>
+                    <div class="field-row"><span class="field-label">GSTIN:</span> <input id="shipGst"></div>
+                    <div class="field-row"><span class="field-label">State:</span> <input id="shipState"></div>
+                    <div class="field-row"><span class="field-label">Email:</span> <input id="shipEmail"></div>
                 </div>
             </td>
         </tr>
     </table>
 
-    <div class="table-wrap">
-        <table class="items">
+    <div style="overflow-x:auto;">
+        <table class="items-table">
             <thead>
                 <tr>
-                    <th width="5%">#</th>
-                    <th width="35%">Item Description</th>
-                    <th width="10%">Qty</th>
-                    <th width="12%">Rate</th>
-                    <th width="12%">Tax Val</th>
-                    <th width="8%">GST%</th>
-                    <th width="12%">Total</th>
+                    <th width="5%">Sr</th>
+                    <th width="35%">Particulars</th>
+                    <th width="8%">Qty</th>
+                    <th width="10%">Rate</th>
+                    <th width="12%">Taxable</th>
+                    <th width="15%">Tax (18%)</th>
+                    <th width="15%">Total</th>
                     <th width="5%" class="delete-btn"></th>
                 </tr>
             </thead>
-            <tbody id="itemBody"></tbody>
+            <tbody id="itemBody">
+                </tbody>
         </table>
     </div>
-    <div class="controls" style="position:static; background:transparent; padding:0; box-shadow:none; margin-bottom:10px;">
-        <button class="btn btn-blue" style="padding:5px;" onclick="addItem()">+ Add Item Row</button>
+    <button class="controls btn btn-blue" style="width:100%; margin:0;" onclick="addItem()">+ Add Item Row</button>
+
+    <div style="margin-top:15px; font-weight:bold; font-style:italic; font-size:11px;">
+        Amount in Words: <span id="amtWords">Zero Only</span>
     </div>
 
-    <div class="totals-section">
-        <table class="totals">
-            <tr><td class="label">Total Taxable</td><td class="amt" id="valTaxable">0.00</td></tr>
-            <tr><td class="label">CGST</td><td class="amt" id="valCgst">0.00</td></tr>
-            <tr><td class="label">SGST</td><td class="amt" id="valSgst">0.00</td></tr>
-            <tr><td class="label">Round Off</td><td class="amt" id="valRound">0.00</td></tr>
-            <tr style="background:#ddd;"><td class="label">GRAND TOTAL</td><td class="amt" id="valTotal">0.00</td></tr>
+    <div class="totals-wrapper">
+        <table class="totals-table">
+            <tr><td class="label-col">Total Before Tax</td><td class="amt-col" id="valTaxable">0.00</td></tr>
+            <tr><td class="label-col">CGST (9%)</td><td class="amt-col" id="valCgst">0.00</td></tr>
+            <tr><td class="label-col">SGST (9%)</td><td class="amt-col" id="valSgst">0.00</td></tr>
+            <tr><td class="label-col">Round Off</td><td class="amt-col" id="valRound">0.00</td></tr>
+            <tr style="background:#e0e0e0;"><td class="label-col">GRAND TOTAL</td><td class="amt-col" id="valTotal">0.00</td></tr>
         </table>
     </div>
-    <div style="font-size:11px; font-weight:bold; font-style:italic; margin-top:5px;">Amount in Words: <span id="amtWords">Zero Only</span></div>
 
     <div class="footer">
-        <div class="bank-details">
-            <strong>Company's Bank Details:</strong><br>
-            Bank Name: <span id="dispBank">Bank</span><br>
-            A/c No: <span id="dispAcct">000</span> &nbsp; | &nbsp; IFSC: <span id="dispIfsc">IFSC</span><br>
-            Branch: <span id="dispBranch">Branch</span>
+        <div class="bank-info">
+            <strong>Bank Details:</strong><br>
+            Name: <input style="width:200px; display:inline;" id="bankName" value="Neon Office And Technology Solutions"><br>
+            A/c No: <input style="width:150px; display:inline;" id="bankAcct" value="10152515489"><br>
+            IFSC: <input style="width:120px; display:inline;" id="bankIfsc" value="IDFB0080172"> | Branch: <input style="width:100px; display:inline;" id="bankBranch" value="HSR LAYOUT">
         </div>
-        <div class="signature">
-            <div style="font-weight:bold;">For <span id="signName">NEON OFFICE</span></div>
-            <div style="margin-top:50px; border-top:1px solid #000; padding-top:5px;">Authorized Signatory</div>
+        <div class="signature-box">
+            <div>For <span id="signName">NEON OFFICE</span></div>
+            <div class="sign-space"></div>
+            <div style="border-top:1px solid #000; padding-top:5px;">Authorized Signatory</div>
         </div>
     </div>
 </div>
 
 <script>
-    // --- DATA & LOGIC ---
-    const defaults = {
-        name: "NEON OFFICE AND TECHNOLOGY SOLUTIONS",
-        address: "Ground Floor NO 2235/A Block AECS Layout Hosur Road Singasandra Bengaluru 560068",
-        contact: "9481521475 | neonofficesolution@gmail.com",
-        gst: "29ALVPM9265F1Z8",
-        bank: "Neon Office And Technology Solutions",
-        acct: "10152515489",
-        ifsc: "IDFB0080172",
-        branch: "HSR LAYOUT"
-    };
-
+    // --- INITIALIZATION ---
     window.onload = function() {
-        loadSettings();
         document.getElementById('invDate').valueAsDate = new Date();
-        loadCustomers();
-        // CHANGED: Default item removed. Now calls addItem() with no arguments for a blank row.
-        addItem(); 
+        addItem(); // Add one blank row
+        
+        // Dynamic Sender Name Update in Signature
+        document.getElementById('senderName').addEventListener('input', function() {
+            document.getElementById('signName').innerText = this.value;
+        });
     };
 
+    // --- ITEM LOGIC ---
     function addItem(desc="", qty="", rate="") {
         const row = document.createElement('tr');
         row.innerHTML = `
             <td>#</td>
-            <td class="text-left"><input value="${desc}" placeholder="Item Name"></td>
+            <td class="desc-col"><input value="${desc}" placeholder="Item Description"></td>
             <td><input type="number" value="${qty}" class="qty" oninput="calc()"></td>
             <td><input type="number" value="${rate}" class="rate" oninput="calc()"></td>
             <td class="tval">0.00</td>
-            <td><input type="number" value="18" class="gst" oninput="calc()"></td>
-            <td class="total">0.00</td>
-            <td class="delete-btn"><span onclick="this.closest('tr').remove();calc()" style="color:red;cursor:pointer;font-weight:bold;">×</span></td>
+            <td class="tax-amt">0.00</td>
+            <td class="row-total">0.00</td>
+            <td class="delete-btn"><span onclick="this.closest('tr').remove();calc()" style="color:red; font-weight:bold; cursor:pointer;">×</span></td>
         `;
         document.getElementById('itemBody').appendChild(row);
         calc();
     }
 
     function calc() {
-        let sub=0, cgst=0, sgst=0;
-        document.querySelectorAll('#itemBody tr').forEach((r, i) => {
-            r.cells[0].innerText = i+1;
-            const q = parseFloat(r.querySelector('.qty').value)||0;
-            const p = parseFloat(r.querySelector('.rate').value)||0;
-            const g = parseFloat(r.querySelector('.gst').value)||0;
+        let sub = 0, tax = 0;
+        const rows = document.querySelectorAll('#itemBody tr');
+        
+        rows.forEach((r, i) => {
+            r.cells[0].innerText = i + 1;
+            const q = parseFloat(r.querySelector('.qty').value) || 0;
+            const p = parseFloat(r.querySelector('.rate').value) || 0;
             
-            const val = q*p;
-            const tax = val*(g/100);
+            const taxable = q * p;
+            const rowTax = taxable * 0.18; // Fixed 18% GST as per reference
             
-            r.querySelector('.tval').innerText = val.toFixed(2);
-            r.querySelector('.total').innerText = (val+tax).toFixed(2);
+            r.querySelector('.tval').innerText = taxable.toFixed(2);
+            r.querySelector('.tax-amt').innerText = rowTax.toFixed(2);
+            r.querySelector('.row-total').innerText = (taxable + rowTax).toFixed(2);
             
-            sub += val; cgst += tax/2; sgst += tax/2;
+            sub += taxable;
+            tax += rowTax;
         });
 
-        const exact = sub+cgst+sgst;
-        const round = Math.round(exact);
+        const exactTotal = sub + tax;
+        const roundedTotal = Math.round(exactTotal);
+        const roundDiff = roundedTotal - exactTotal;
 
         document.getElementById('valTaxable').innerText = sub.toFixed(2);
-        document.getElementById('valCgst').innerText = cgst.toFixed(2);
-        document.getElementById('valSgst').innerText = sgst.toFixed(2);
-        document.getElementById('valRound').innerText = (round-exact).toFixed(2);
-        document.getElementById('valTotal').innerText = round.toFixed(2);
-        document.getElementById('amtWords').innerText = numToWords(round) + " Only";
+        document.getElementById('valCgst').innerText = (tax / 2).toFixed(2);
+        document.getElementById('valSgst').innerText = (tax / 2).toFixed(2);
+        document.getElementById('valRound').innerText = roundDiff.toFixed(2);
+        document.getElementById('valTotal').innerText = roundedTotal.toFixed(2);
+        
+        document.getElementById('amtWords').innerText = numToWords(roundedTotal) + " Only";
     }
 
+    // --- UTILS ---
     function numToWords(n) {
         const a = ['','One ','Two ','Three ','Four ', 'Five ','Six ','Seven ','Eight ','Nine ','Ten ','Eleven ','Twelve ','Thirteen ','Fourteen ','Fifteen ','Sixteen ','Seventeen ','Eighteen ','Nineteen '];
         const b = ['', '', 'Twenty','Thirty','Forty','Fifty', 'Sixty','Seventy','Eighty','Ninety'];
@@ -293,118 +286,66 @@
         return str.trim();
     }
 
-    // --- PDF GENERATION WITH TEXT SWAP ---
-    function generatePDF() {
-        // 1. Prepare: Convert Inputs to Text Divs
+    // --- DATA HANDLING ---
+    function saveData() {
         const inputs = document.querySelectorAll('input, textarea');
-        const temps = [];
-        
+        const data = {};
+        inputs.forEach(el => data[el.id] = el.value);
+        localStorage.setItem('univ_invoice_draft', JSON.stringify(data));
+        alert('Draft Saved!');
+    }
+
+    function loadData() {
+        const data = JSON.parse(localStorage.getItem('univ_invoice_draft'));
+        if(!data) return alert('No draft found.');
+        for(let id in data) {
+            const el = document.getElementById(id);
+            if(el) el.value = data[id];
+        }
+        calc();
+    }
+
+    function resetForm() {
+        if(confirm('Clear all fields?')) location.reload();
+    }
+
+    // --- PDF GENERATION ---
+    function generatePDF() {
+        // 1. Convert Inputs to Text for Clean PDF
+        const inputs = document.querySelectorAll('input, textarea, select');
+        const tempEls = [];
+
         inputs.forEach(el => {
-            if(el.type === 'file' || el.type === 'submit') return;
+            const span = document.createElement('div');
+            span.className = 'print-text';
             
-            const val = document.createElement('div');
-            val.className = 'print-val';
-            
-            if(el.type === 'date') {
-                 const dVal = new Date(el.value);
-                 if(el.value && !isNaN(dVal)) {
-                     const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-                     val.innerText = `${dVal.getDate().toString().padStart(2,'0')}-${m[dVal.getMonth()]}-${dVal.getFullYear()}`;
-                 } else {
-                     val.innerText = el.value;
-                 }
+            if(el.type === 'date' && el.value) {
+                const d = new Date(el.value);
+                const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                span.innerText = `${d.getDate().toString().padStart(2,'0')}-${m[d.getMonth()]}-${d.getFullYear()}`;
             } else {
-                val.innerText = el.value;
+                span.innerText = el.value;
             }
             
-            el.parentNode.insertBefore(val, el.nextSibling);
-            temps.push(val);
+            el.parentNode.insertBefore(span, el.nextSibling);
+            tempEls.push(span);
         });
 
         document.body.classList.add('pdf-mode');
 
-        const el = document.getElementById('invoice');
+        const element = document.getElementById('invoice');
         const opt = {
             margin: 0,
             filename: `Invoice_${document.getElementById('invNo').value}.pdf`,
-            image: { type: 'jpeg', quality: 1 },
-            html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         };
 
-        html2pdf().set(opt).from(el).save().then(() => {
+        html2pdf().set(opt).from(element).save().then(() => {
             document.body.classList.remove('pdf-mode');
-            temps.forEach(t => t.remove());
+            tempEls.forEach(t => t.remove());
         });
-    }
-
-    // --- SETTINGS & STORAGE ---
-    function loadSettings() {
-        const s = JSON.parse(localStorage.getItem('neon_conf')) || defaults;
-        ['Name','Address','Contact','Gst','Bank','Acct','Ifsc','Branch'].forEach(k => {
-            const el = document.getElementById('disp'+k);
-            if(el) el.innerText = s[k.toLowerCase()] || s[k.toLowerCase() === 'acct' ? 'acct' : k.toLowerCase()];
-        });
-        document.getElementById('signName').innerText = s.name;
-        document.getElementById('confName').value = s.name;
-        document.getElementById('confAddress').value = s.address;
-        document.getElementById('confContact').value = s.contact;
-        document.getElementById('confGst').value = s.gst;
-        document.getElementById('confBank').value = s.bank;
-        document.getElementById('confAcct').value = s.acct;
-        document.getElementById('confIfsc').value = s.ifsc;
-        document.getElementById('confBranch').value = s.branch;
-    }
-
-    function saveSettings() {
-        const s = {
-            name: document.getElementById('confName').value,
-            address: document.getElementById('confAddress').value,
-            contact: document.getElementById('confContact').value,
-            gst: document.getElementById('confGst').value,
-            bank: document.getElementById('confBank').value,
-            acct: document.getElementById('confAcct').value,
-            ifsc: document.getElementById('confIfsc').value,
-            branch: document.getElementById('confBranch').value
-        };
-        localStorage.setItem('neon_conf', JSON.stringify(s));
-        loadSettings();
-        toggleSettings();
-    }
-
-    function toggleSettings() {
-        const m = document.getElementById('settingsModal');
-        m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
-    }
-
-    function saveCustomer() {
-        const n = prompt("Nickname:");
-        if(!n) return;
-        const c = { id: Date.now(), nick:n, bill:document.getElementById('billName').value, billGst:document.getElementById('billGst').value, ship:document.getElementById('shipName').value, shipGst:document.getElementById('shipGst').value };
-        let list = JSON.parse(localStorage.getItem('neon_cust')) || [];
-        list.push(c);
-        localStorage.setItem('neon_cust', JSON.stringify(list));
-        loadCustomers();
-    }
-
-    function loadCustomers() {
-        const list = JSON.parse(localStorage.getItem('neon_cust')) || [];
-        const sel = document.getElementById('custSelect');
-        sel.innerHTML = '<option value="">Load Customer...</option>';
-        list.forEach(c => {
-            const opt = document.createElement('option');
-            opt.value = c.id; opt.innerText = c.nick; sel.appendChild(opt);
-        });
-    }
-
-    function loadCustomer(id) {
-        const c = (JSON.parse(localStorage.getItem('neon_cust')) || []).find(x => x.id == id);
-        if(c) {
-            document.getElementById('billName').value = c.bill;
-            document.getElementById('billGst').value = c.billGst;
-            document.getElementById('shipName').value = c.ship;
-            document.getElementById('shipGst').value = c.shipGst;
-        }
     }
 </script>
 </body>
